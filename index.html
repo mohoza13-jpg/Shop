@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تطبیق دیجی‌پی</title>
+<style>
+body{font-family:sans-serif;margin:0;padding:12px;background:#f4f5f9}
+h2{margin:8px 0}
+.box{background:#fff;border-radius:12px;padding:12px;margin-bottom:12px;box-shadow:0 1px 4px #0002}
+input{width:100%;box-sizing:border-box;padding:10px;margin:4px 0;font-size:16px;border:1px solid #ccc;border-radius:8px}
+button{padding:10px 14px;font-size:16px;border:0;border-radius:8px;background:#5b3df5;color:#fff}
+.del{background:#d33;padding:4px 10px;font-size:13px}
+.row{border-top:1px solid #eee;padding:8px 0;font-size:14px}
+.bad{color:#d33;font-weight:bold}
+.ok{color:#0a8a3a;font-weight:bold}
+</style>
+</head>
+<body>
+<h2>فروش‌های دیجی‌پی</h2>
+<div class="box">
+<input id="no" placeholder="شماره سفارش">
+<input id="mine" inputmode="numeric" placeholder="قیمت خودم (بعد از تخفیف خودم، تومان)">
+<input id="code" inputmode="numeric" placeholder="کد تخفیف (تومان)">
+<input id="dig" inputmode="numeric" placeholder="تخفیف دیجی‌فای (تومان)">
+<button onclick="add()">ثبت فروش</button>
+</div>
+<div id="out"></div>
+<script>
+const K='digipay_v1';
+let D=JSON.parse(localStorage.getItem(K)||'{"s":[],"p":{}}');
+const save=()=>localStorage.setItem(K,JSON.stringify(D));
+const P='۰۱۲۳۴۵۶۷۸۹';
+const n=v=>Number(String(v).replace(/[۰-۹]/g,d=>P.indexOf(d)).replace(/[,٬\s]/g,''))||0;
+const f=v=>Number(v).toLocaleString('fa-IR');
+function mkey(ms){
+  const p=new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-latn',{year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date(ms));
+  const g=t=>p.find(x=>x.type===t).value;
+  return g('year')+'-'+String(g('month')).padStart(2,'0');
+}
+const mname=ms=>new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'long'}).format(new Date(ms));
+const dname=ms=>new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(ms));
+function add(){
+  const no=document.getElementById('no').value.trim();
+  if(!no){alert('شماره سفارش رو بزن');return}
+  D.s.push({id:Date.now(),no:no,mine:n(mine.value),code:n(code.value),dig:n(dig.value),ts:Date.now()});
+  save();['no','mine','code','dig'].forEach(i=>document.getElementById(i).value='');render();
+}
+function del(id){if(confirm('حذف شود؟')){D.s=D.s.filter(x=>x.id!==id);save();render()}}
+function setPay(k,v){D.p[k]=n(v);save();render()}
+function render(){
+  const g={};
+  D.s.forEach(x=>{const k=mkey(x.ts);(g[k]=g[k]||[]).push(x)});
+  let h='';
+  Object.keys(g).sort().reverse().forEach(k=>{
+    const L=g[k];
+    const mine=L.reduce((a,x)=>a+x.mine,0);
+    const code=L.reduce((a,x)=>a+x.code,0);
+    const dig=L.reduce((a,x)=>a+x.dig,0);
+    const exp=mine-code+dig;
+    const pay=D.p[k]||0;
+    const diff=pay-exp;
+    h+='<div class="box"><b>'+mname(L[0].ts)+'</b> ('+f(L.length)+' فروش)<br>';
+    h+='جمع قیمت خودم: '+f(mine)+'<br>جمع کد تخفیف: '+f(code)+'<br>جمع تخفیف دیجی‌فای: '+f(dig)+'<br>';
+    h+='واریزی مورد انتظار: <b>'+f(exp)+'</b><br>';
+    h+='<input inputmode="numeric" placeholder="واریزی واقعی دیجی‌پی" value="'+(pay||'')+'" onchange="setPay(\''+k+'\',this.value)">';
+    if(pay){h+=diff===0?'<div class="ok">✔ برابر است</div>':'<div class="bad">اختلاف: '+f(diff)+' تومان</div>'}
+    L.slice().reverse().forEach(x=>{
+      const bad=x.code!==x.dig;
+      h+='<div class="row">سفارش '+x.no+' | '+dname(x.ts)+'<br>قیمت خودم '+f(x.mine)+' | کد '+f(x.code)+' | دیجی‌فای '+f(x.dig);
+      if(bad)h+='<div class="bad">کد با دیجی‌فای برابر نیست! کسری: '+f(x.code-x.dig)+'</div>';
+      h+='<br><button class="del" onclick="del('+x.id+')">حذف</button></div>';
+    });
+    h+='</div>';
+  });
+  document.getElementById('out').innerHTML=h||'<div class="box">هنوز فروشی ثبت نشده</div>';
+}
+render();
+</script>
+</body>
+</html>
